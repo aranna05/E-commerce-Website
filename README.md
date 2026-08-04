@@ -285,5 +285,16 @@ See `CONTRIBUTING.md` for coding standards and commit conventions (once added).
 ---
 
 ## 📜 License
-
-Distributed under the MIT License. See `LICENSE` for more information.
+ 
+<div align="center">
+💛 **This project is open source and free to use!** 💛
+ 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](./LICENSE)
+ 
+Distributed under the **MIT License** — feel free to use, modify, and share it.
+Just give a little ⭐ if AroBroMart helped you out!
+ 
+See [`LICENSE`](./LICENSE) for the full text.
+ 
+</div>
+ 
