@@ -400,12 +400,6 @@ AroBroMart follows standard security best practices for web applications:
 
 ---
 
-## 🖼 Screenshots
-
-> _Add screenshots or GIFs of the storefront, product pages, and admin dashboard here to give visitors a quick visual overview of the application._
-
----
-
 ## 📈 Roadmap / Future Improvements
 
 - [ ] AI-powered product recommendations
