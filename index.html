@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="AroBroMart — Bangladesh's premium multi-category e-commerce platform. Shop electronics, fashion, home & living, beauty and sports with interactive 3D product views." />
+    <meta name="theme-color" content="#7c3aed" />
+    <title>AroBroMart — Shop the Future</title>
+
+    <!-- Preconnect for Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
+    <!-- Inline theme script — prevents FOUC -->
+    <script>
+      (function() {
+        try {
+          var stored = JSON.parse(localStorage.getItem('arobro-ui') || '{}');
+          var theme = (stored.state && stored.state.theme) || 'dark';
+          document.documentElement.classList.remove('dark', 'light');
+          document.documentElement.classList.add(theme);
+        } catch(e) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
+    <script type="module" crossorigin src="/E-commerce-Website/assets/index-BKM1FZEP.js"></script>
+    <link rel="stylesheet" crossorigin href="/E-commerce-Website/assets/index-B6Gf21Vv.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
