@@ -440,7 +440,7 @@ Please ensure your code follows the existing style conventions (ESLint/Prettier)
 
 **Aranna Saha**
 Full Stack Developer
-GitHub: [https://github.com/yourusername](https://github.com/yourusername)
+GitHub: [https://github.com/aranna05](https://github.com/aranna05)
 
 ---
 
