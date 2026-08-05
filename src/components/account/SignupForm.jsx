@@ -29,7 +29,7 @@ export default function SignupForm({ onSwitchToLogin }) {
             <User size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
             <input
               type="text"
-              placeholder="Nafis Chowdhury"
+              placeholder="Aronno Saha"
               value={name}
               onChange={(e) => setName(e.target.value)}
               required

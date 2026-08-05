@@ -1,10 +1,28 @@
 import express from 'express';
 import cors from 'cors';
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { products, categories, orders, tickets, users } from './data.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const databaseFile = path.join(path.dirname(fileURLToPath(import.meta.url)), 'database.json');
+const tokenSecret = process.env.AUTH_SECRET || crypto.randomBytes(48).toString('hex');
+const replace = (target, next) => target.splice(0, target.length, ...next);
+const saveDatabase = () => fs.writeFileSync(databaseFile, JSON.stringify({ products, categories, orders, tickets, users }, null, 2));
+const loadDatabase = () => {
+  if (!fs.existsSync(databaseFile)) return saveDatabase();
+  try {
+    const data = JSON.parse(fs.readFileSync(databaseFile, 'utf8'));
+    if (Array.isArray(data.products)) replace(products, data.products);
+    if (Array.isArray(data.categories)) replace(categories, data.categories);
+    if (Array.isArray(data.orders)) replace(orders, data.orders);
+    if (Array.isArray(data.tickets)) replace(tickets, data.tickets);
+    if (Array.isArray(data.users)) replace(users, data.users);
+  } catch { console.warn('Database file could not be read; keeping seed data.'); }
+};
 const hashPassword = (password) => {
   const salt = crypto.randomBytes(16).toString('hex');
   return `${salt}$${crypto.scryptSync(password, salt, 64).toString('hex')}`;
@@ -16,15 +34,19 @@ const passwordMatches = (password, storedHash) => {
   return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(candidate, 'hex'));
 };
 
-// One class-project administrator. Change this account and move the password
-// to environment variables before deploying any real system.
-if (!users.some((user) => user.email === 'admin@abrobromart.com')) {
-  users.push({
-    id: 'usr_admin', name: 'AroBroMart Admin', email: 'admin@abrobromart.com', role: 'admin',
-    avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=admin', joinedAt: new Date().toISOString(),
-    passwordHash: hashPassword('Admin@123'),
-  });
-}
+loadDatabase();
+const safeUser = ({ passwordHash, ...user }) => user;
+const signToken = (user) => {
+  const payload = Buffer.from(JSON.stringify({ sub: user.id, role: user.role, exp: Date.now() + 8 * 60 * 60 * 1000 })).toString('base64url');
+  return `${payload}.${crypto.createHmac('sha256', tokenSecret).update(payload).digest('base64url')}`;
+};
+const verifyToken = (token) => {
+  const [payload, signature] = String(token || '').split('.');
+  if (!payload || !signature) return null;
+  const expected = crypto.createHmac('sha256', tokenSecret).update(payload).digest('base64url');
+  if (signature.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null;
+  try { const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString()); return decoded.exp > Date.now() ? decoded : null; } catch { return null; }
+};
 
 app.use(cors());
 app.use(express.json());
@@ -35,16 +57,32 @@ app.use((req, res, next) => {
   next();
 });
 
-const requireAdmin = (req, res, next) => {
-  const email = String(req.headers['x-user-email'] || '').toLowerCase();
-  const user = users.find((item) => item.email.toLowerCase() === email);
-  if (!user || user.role !== 'admin') return res.status(403).json({ success: false, message: 'Administrator access required' });
+const requireAuth = (req, res, next) => {
+  const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  const session = verifyToken(token);
+  const user = session && users.find((item) => item.id === session.sub);
+  if (!user) return res.status(401).json({ success: false, message: 'Sign in is required.' });
+  req.user = user;
   next();
 };
+const requireAdmin = (req, res, next) => req.user?.role === 'admin' ? next() : res.status(403).json({ success: false, message: 'Administrator access required.' });
 
 // Health check
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', server: 'AroBroMart Express Backend', timestamp: new Date().toISOString() });
+});
+
+app.get('/api/auth/admin-setup-status', (req, res) => {
+  res.json({ success: true, needsSetup: !users.some((user) => user.role === 'admin') });
+});
+
+app.post('/api/auth/bootstrap-admin', (req, res) => {
+  if (users.some((user) => user.role === 'admin')) return res.status(409).json({ success: false, message: 'An administrator already exists.' });
+  const { name, email, password } = req.body;
+  if (!name || !email || !password || password.length < 10) return res.status(400).json({ success: false, message: 'Name, email, and a 10-character password are required.' });
+  const user = { id: `usr_${Date.now()}`, name, email: email.toLowerCase(), role: 'admin', avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${email}`, joinedAt: new Date().toISOString(), passwordHash: hashPassword(password) };
+  users.push(user); saveDatabase();
+  res.status(201).json({ success: true, user: safeUser(user), token: signToken(user) });
 });
 
 // Categories API
@@ -97,18 +135,18 @@ app.get('/api/products/:id', (req, res) => {
 });
 
 // Orders API
-app.get('/api/orders', (req, res) => {
-  res.json({ success: true, data: orders });
+app.get('/api/orders', requireAuth, (req, res) => {
+  const data = req.user.role === 'admin' ? orders : orders.filter((order) => order.customerId === req.user.id);
+  res.json({ success: true, data });
 });
 
-app.post('/api/orders', (req, res) => {
-  const { items, paymentMethod, shippingAddress, total, customerEmail, paymentDetails = {} } = req.body;
+app.post('/api/orders', requireAuth, (req, res) => {
+  const { items, paymentMethod, shippingAddress, paymentDetails = {} } = req.body;
 
-  if (!items || !items.length || !paymentMethod || !customerEmail) {
+  if (req.user.role === 'admin') return res.status(403).json({ success: false, message: 'Administrators cannot place customer orders.' });
+  if (!items || !items.length || !paymentMethod) {
     return res.status(400).json({ success: false, message: 'Missing required order details' });
   }
-  const customer = users.find((user) => user.email.toLowerCase() === customerEmail.toLowerCase());
-  if (!customer || customer.role === 'admin') return res.status(401).json({ success: false, message: 'Sign in with a customer account before ordering' });
   const requiredAddress = ['fullName', 'phone', 'city', 'area', 'address'];
   if (!shippingAddress || requiredAddress.some((field) => !String(shippingAddress[field] || '').trim())) {
     return res.status(400).json({ success: false, message: 'Complete all required delivery address fields' });
@@ -121,19 +159,27 @@ app.post('/api/orders', (req, res) => {
     return res.status(400).json({ success: false, message: 'Complete all card payment fields' });
   }
 
+  const verifiedItems = items.map((item) => ({ product: products.find((product) => product.id === item.id), quantity: Number(item.quantity) }));
+  if (verifiedItems.some(({ product, quantity }) => !product || !Number.isInteger(quantity) || quantity < 1 || quantity > product.stock)) {
+    return res.status(400).json({ success: false, message: 'One or more products are unavailable in the requested quantity.' });
+  }
+  const orderItems = verifiedItems.map(({ product, quantity }) => ({ id: product.id, name: product.name, price: product.price, quantity }));
+  verifiedItems.forEach(({ product, quantity }) => { product.stock -= quantity; });
   const newOrder = {
     id: `ORD-${Math.floor(1000 + Math.random() * 9000)}`,
     date: new Date().toISOString().split('T')[0],
-    items,
-    total: total || items.reduce((sum, i) => sum + i.price * i.quantity, 0),
+    items: orderItems,
+    total: orderItems.reduce((sum, i) => sum + i.price * i.quantity, 0),
     status: paymentMethod === 'Cash on Delivery (COD)' || paymentMethod === 'COD' ? 'Confirmed (COD)' : 'Paid',
     paymentMethod,
-    customerEmail,
+    customerId: req.user.id,
+    customerEmail: req.user.email,
     shippingAddress,
     trackingNumber: `TRK-BD-${Math.floor(100000 + Math.random() * 900000)}`,
   };
 
   orders.unshift(newOrder);
+  saveDatabase();
 
   res.status(201).json({
     success: true,
@@ -143,16 +189,16 @@ app.post('/api/orders', (req, res) => {
 });
 
 // CRM: customer profiles and their purchase records.
-app.get('/api/crm/customers', requireAdmin, (req, res) => {
+app.get('/api/crm/customers', requireAuth, requireAdmin, (req, res) => {
   const customers = users.map(({ passwordHash, ...user }) => ({
     ...user,
-    orders: orders.filter((order) => order.customerEmail === user.email),
+    orders: orders.filter((order) => order.customerId === user.id),
   }));
   res.json({ success: true, data: customers });
 });
 
 // CRM: all orders can be updated as they move through fulfillment.
-app.patch('/api/crm/orders/:id', requireAdmin, (req, res) => {
+app.patch('/api/crm/orders/:id', requireAuth, requireAdmin, (req, res) => {
   const order = orders.find((item) => item.id === req.params.id);
   const allowedStatuses = ['Pending', 'Paid', 'Processing', 'Shipped', 'Delivered', 'Cancelled', 'Confirmed (COD)'];
   if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
@@ -160,11 +206,12 @@ app.patch('/api/crm/orders/:id', requireAdmin, (req, res) => {
     return res.status(400).json({ success: false, message: 'Invalid order status' });
   }
   order.status = req.body.status;
+  saveDatabase();
   res.json({ success: true, data: order });
 });
 
 // CRM: inventory CRUD endpoints.
-app.post('/api/crm/products', requireAdmin, (req, res) => {
+app.post('/api/crm/products', requireAuth, requireAdmin, (req, res) => {
   const { name, category, price, stock, description = '', imageUrl } = req.body;
   if (!name || !category || !Number.isFinite(Number(price)) || !Number.isFinite(Number(stock))) {
     return res.status(400).json({ success: false, message: 'Name, category, price, and stock are required' });
@@ -179,10 +226,11 @@ app.post('/api/crm/products', requireAdmin, (req, res) => {
     modelUrl: `${'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models'}/Duck/glTF-Binary/Duck.glb`,
   };
   products.unshift(product);
+  saveDatabase();
   res.status(201).json({ success: true, data: product });
 });
 
-app.patch('/api/crm/products/:id', requireAdmin, (req, res) => {
+app.patch('/api/crm/products/:id', requireAuth, requireAdmin, (req, res) => {
   const product = products.find((item) => item.id === req.params.id);
   if (!product) return res.status(404).json({ success: false, message: 'Product not found' });
   const { name, category, price, stock, description } = req.body;
@@ -192,25 +240,28 @@ app.patch('/api/crm/products/:id', requireAdmin, (req, res) => {
     ...(Number.isFinite(Number(stock)) && stock !== '' ? { stock: Number(stock) } : {}),
     ...(typeof description === 'string' ? { description } : {}),
   });
+  saveDatabase();
   res.json({ success: true, data: product });
 });
 
-app.delete('/api/crm/products/:id', requireAdmin, (req, res) => {
+app.delete('/api/crm/products/:id', requireAuth, requireAdmin, (req, res) => {
   const index = products.findIndex((item) => item.id === req.params.id);
   if (index === -1) return res.status(404).json({ success: false, message: 'Product not found' });
   products.splice(index, 1);
+  saveDatabase();
   res.json({ success: true, message: 'Product deleted' });
 });
 
-app.get('/api/crm/tickets', requireAdmin, (req, res) => res.json({ success: true, data: tickets }));
-app.patch('/api/crm/tickets/:id', requireAdmin, (req, res) => {
+app.get('/api/crm/tickets', requireAuth, requireAdmin, (req, res) => res.json({ success: true, data: tickets }));
+app.patch('/api/crm/tickets/:id', requireAuth, requireAdmin, (req, res) => {
   const ticket = tickets.find((item) => item.id === req.params.id);
   if (!ticket) return res.status(404).json({ success: false, message: 'Ticket not found' });
   ticket.status = req.body.status === 'Resolved' ? 'Resolved' : 'Open';
+  saveDatabase();
   res.json({ success: true, data: ticket });
 });
 
-app.get('/api/crm/analytics', requireAdmin, (req, res) => {
+app.get('/api/crm/analytics', requireAuth, requireAdmin, (req, res) => {
   const totalSales = orders.reduce((sum, order) => sum + order.total, 0);
   res.json({ success: true, data: {
     totalSales, totalOrders: orders.length, activeUsers: users.length,
@@ -229,8 +280,7 @@ app.post('/api/auth/login', (req, res) => {
   if (!user || !user.passwordHash || !passwordMatches(password, user.passwordHash)) {
     return res.status(401).json({ success: false, message: 'Invalid email or password' });
   }
-  const { passwordHash, ...safeUser } = user;
-  res.json({ success: true, user: safeUser, token: crypto.randomBytes(24).toString('hex') });
+  res.json({ success: true, user: safeUser(user), token: signToken(user) });
 });
 
 app.post('/api/auth/signup', (req, res) => {
@@ -248,25 +298,25 @@ app.post('/api/auth/signup', (req, res) => {
     joinedAt: new Date().toISOString(), passwordHash: hashPassword(password),
   };
   users.push(user);
-  const { passwordHash, ...safeUser } = user;
+  saveDatabase();
   res.status(201).json({
     success: true,
-    user: safeUser,
-    token: crypto.randomBytes(24).toString('hex'),
+    user: safeUser(user),
+    token: signToken(user),
   });
 });
 
 // Support API
-app.post('/api/support/ticket', (req, res) => {
-  const { name, email, subject, message } = req.body;
-  if (!name || !email || !subject || !message) {
-    return res.status(400).json({ success: false, message: 'All fields are required' });
+app.post('/api/support/ticket', requireAuth, (req, res) => {
+  const { subject, message } = req.body;
+  if (!subject || !message) {
+    return res.status(400).json({ success: false, message: 'Subject and message are required' });
   }
 
   const ticket = {
     id: `TCK-${Math.floor(1000 + Math.random() * 9000)}`,
-    name,
-    email,
+    name: req.user.name,
+    email: req.user.email,
     subject,
     message,
     status: 'Open',
@@ -274,6 +324,7 @@ app.post('/api/support/ticket', (req, res) => {
   };
 
   tickets.push(ticket);
+  saveDatabase();
 
   res.status(201).json({
     success: true,

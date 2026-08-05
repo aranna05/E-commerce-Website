@@ -13,6 +13,7 @@ export default function CheckoutPage() {
   const navigate = useNavigate();
   const { items, clearCart } = useCartStore();
   const user = useAuthStore((state) => state.user);
+  const token = useAuthStore((state) => state.token);
 
   const [selectedPayment, setSelectedPayment] = useState('bkash');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -75,12 +76,11 @@ export default function CheckoutPage() {
     try {
       const res = await fetch('/api/orders', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           items,
           paymentMethod: chosenMethod ? chosenMethod.name : selectedPayment,
           shippingAddress: shippingData,
-          customerEmail: user?.email,
           paymentDetails: paymentFormData,
         }),
       });

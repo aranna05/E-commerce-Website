@@ -6,7 +6,7 @@ import { Button } from '../ui/Button';
 export default function ProfileSettings() {
   const { user } = useAuthStore();
 
-  const [name, setName] = useState(user?.name || 'Nafis Chowdhury');
+  const [name, setName] = useState(user?.name || 'Aronno Saha');
   const [email] = useState(user?.email || 'user@example.com');
   const [phone, setPhone] = useState('01712345678');
   const [address, setAddress] = useState('House 12, Road 5, Block B, Gulshan-2, Dhaka');

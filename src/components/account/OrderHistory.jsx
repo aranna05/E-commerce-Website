@@ -7,13 +7,14 @@ import { useAuthStore } from '../../store/authStore';
 export default function OrderHistory() {
   const [orders, setOrders] = useState([]);
   const user = useAuthStore((state) => state.user);
+  const token = useAuthStore((state) => state.token);
 
   useEffect(() => {
-    fetch('/api/orders')
+    fetch('/api/orders', { headers: { Authorization: `Bearer ${token}` } })
       .then((response) => response.json())
-      .then((result) => setOrders((result.data || []).filter((order) => !order.customerEmail || order.customerEmail === user?.email)))
+      .then((result) => setOrders(result.data || []))
       .catch(() => setOrders([]));
-  }, [user?.email]);
+  }, [token]);
 
   return (
     <div className="space-y-6">

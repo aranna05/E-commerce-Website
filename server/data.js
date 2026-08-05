@@ -381,7 +381,7 @@ export const tickets = [];
 export const users = [
   {
     id: 'usr_demo',
-    name: 'Nafis Chowdhury',
+    name: 'Aronno Saha',
     email: 'nafis@example.com',
     avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=nafis@example.com',
     joinedAt: '2026-06-15T10:00:00.000Z',

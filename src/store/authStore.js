@@ -7,6 +7,7 @@ export const useAuthStore = create(
   persist(
     (set) => ({
       user: null,
+      token: null,
       isAuthenticated: false,
       isLoading: false,
       error: null,
@@ -20,7 +21,7 @@ export const useAuthStore = create(
           });
           const result = await response.json();
           if (!response.ok) throw new Error(result.message || 'Login failed');
-          set({ user: result.user, isAuthenticated: true, isLoading: false });
+          set({ user: result.user, token: result.token, isAuthenticated: true, isLoading: false });
           return { success: true };
         } catch (error) {
           set({ error: error.message, isLoading: false });
@@ -37,7 +38,7 @@ export const useAuthStore = create(
           });
           const result = await response.json();
           if (!response.ok) throw new Error(result.message || 'Registration failed');
-          set({ user: result.user, isAuthenticated: true, isLoading: false });
+          set({ user: result.user, token: result.token, isAuthenticated: true, isLoading: false });
           return { success: true };
         } catch (error) {
           set({ error: error.message, isLoading: false });
@@ -45,7 +46,7 @@ export const useAuthStore = create(
         }
       },
 
-      logout: () => set({ user: null, isAuthenticated: false, error: null }),
+      logout: () => set({ user: null, token: null, isAuthenticated: false, error: null }),
       clearError: () => set({ error: null }),
     }),
     { name: 'arobro-auth' }

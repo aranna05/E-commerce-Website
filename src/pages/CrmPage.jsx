@@ -16,12 +16,13 @@ export default function CrmPage() {
   const [form, setForm] = useState(emptyProduct);
   const [message, setMessage] = useState('');
   const user = useAuthStore((state) => state.user);
-  const adminHeaders = { 'Content-Type': 'application/json', 'x-user-email': user?.email || '' };
+  const token = useAuthStore((state) => state.token);
+  const adminHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
 
   const load = async () => {
     try {
       const [analyticsRes, customersRes, ordersRes, productsRes, ticketsRes] = await Promise.all([
-        fetch('/api/crm/analytics', { headers: adminHeaders }), fetch('/api/crm/customers', { headers: adminHeaders }), fetch('/api/orders'), fetch('/api/products'), fetch('/api/crm/tickets', { headers: adminHeaders }),
+        fetch('/api/crm/analytics', { headers: adminHeaders }), fetch('/api/crm/customers', { headers: adminHeaders }), fetch('/api/orders', { headers: adminHeaders }), fetch('/api/products'), fetch('/api/crm/tickets', { headers: adminHeaders }),
       ]);
       setAnalytics((await analyticsRes.json()).data);
       setCustomers((await customersRes.json()).data || []);
@@ -30,7 +31,7 @@ export default function CrmPage() {
       setTickets((await ticketsRes.json()).data || []);
     } catch { setMessage('Could not reach the Express server. Start it with npm run server.'); }
   };
-  useEffect(() => { load(); }, [user?.email]);
+  useEffect(() => { load(); }, [token]);
 
   const request = async (url, options) => {
     const response = await fetch(url, { headers: adminHeaders, ...options });

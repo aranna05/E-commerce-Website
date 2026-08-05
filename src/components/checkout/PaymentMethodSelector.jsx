@@ -182,7 +182,7 @@ export default function PaymentMethodSelector({ selectedMethod, onSelect, formDa
                           </label>
                           <input
                             type="text"
-                            placeholder="Nafis Chowdhury"
+                            placeholder="Aronno Saha"
                             value={formData.cardName || ''}
                             onChange={(e) => onFormChange('cardName', e.target.value)}
                             className="w-full px-3.5 py-2 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand)]"

@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Send, CheckCircle2, Ticket } from 'lucide-react';
 import { Button } from '../ui/Button';
+import { useAuthStore } from '../../store/authStore';
 
 export default function SupportTicketWidget() {
   const [formData, setFormData] = useState({ name: '', email: '', subject: 'Order Inquiry', message: '' });
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const token = useAuthStore((state) => state.token);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -14,7 +16,7 @@ export default function SupportTicketWidget() {
     try {
       await fetch('/api/support/ticket', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify(formData),
       });
     } catch {
@@ -57,7 +59,7 @@ export default function SupportTicketWidget() {
           <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Your Name</label>
           <input
             type="text"
-            placeholder="Nafis Chowdhury"
+            placeholder="Aronno Saha"
             value={formData.name}
             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
             required
