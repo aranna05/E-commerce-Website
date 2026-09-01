@@ -17,7 +17,7 @@
 
 A modern, full-stack e-commerce platform integrated with a powerful Customer Relationship Management (CRM) system — built with React, Node.js, Express, and MongoDB.
 
-[Live Demo](#) • [Documentation](#-installation) • [API Reference](#-api-endpoints) • [Contributing](#-contributing)
+[Live Demo](https://aranna05.github.io/E-commerce-Website/) • [Documentation](#-installation) • [API Reference](#-api-endpoints) • [Contributing](#-contributing)
 
 </div>
 
